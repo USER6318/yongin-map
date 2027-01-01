@@ -188,6 +188,6 @@ function takeStep(p,x,z){
  if(!stepOK(p.x,p.z,feet,x,z,level))return
  p.x=x;p.z=z;Object.assign(footing,{x,z,y:level})
 }
-if(new URLSearchParams(location.search).get('check')==='walk')window.addEventListener('load',()=>{
+if(new URLSearchParams(location.search).get('check')==='walk')window.addEventListener('siteready',()=>{
  const s=document.createElement('script');s.src='check-walk.js?'+Date.now();document.body.append(s)
 })

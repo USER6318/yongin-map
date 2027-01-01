@@ -344,4 +344,6 @@ if(initialView==='martial'){
 }else if(initialView==='parking1'){
  mode=2
  focusSite(sportsLotId,true)
-}else setWalking(initialView==='gate'||initialView==='walk')
+}else if(initialView)setWalking(initialView==='gate'||initialView==='walk')
+// On the satellite map the visitor may already be moving about.
+else applyWeather()

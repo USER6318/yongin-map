@@ -110,8 +110,8 @@ const orchard=[],treeChunks=[]
 // Every pine, tree or shrub set at a fixed spot is checked, since roads move.
 function onPaving(x,z,room=.03){
  if(roadGap(x,z)<room)return true
- if(slots.some(({pad})=>pad&&Math.hypot(pad.position.x-x,pad.position.z-z)<.13))return true
- return footLines.some(([line,w])=>line.some(q=>Math.hypot(q.x-x,q.z-z)<w/2*.94+room*.5))
+ if(slots.some(({pad})=>pad&&(pad.position.x-x)**2+(pad.position.z-z)**2<.0169))return true
+ return footLines.some(([line,w])=>{const r=Math.max(0,w/2*.94+room*.5)**2;for(const q of line){const a=q.x-x,b=q.z-z;if(a*a+b*b<r)return true}return false})
 }
 function plant(x,z,h,kind,outer=false,y=ground(x,z)){
  const random=lcg(Math.abs(Math.round(x*7919+z*104729))%2147483000+17);random()

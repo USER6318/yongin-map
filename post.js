@@ -115,5 +115,23 @@ present=view=>{
  b.strength.value=indoors?.75:night?.5:.85;b.edge.value=walking?.42:0;b.reach.value=walking?50:1e4
  drawQuad(shadeMat,shadeTarget);drawQuad(gradeMat,null)
 }
+// Builds the shaders of the walking view while the map is still on screen. The
+// driver works on them in the background, so the first 3D frame comes at once.
+async function warmUp(patience,views=['walk','map']){
+ // The reflections are part of every shader, so the sky has to be there first.
+ for(const end=performance.now()+patience;!textures.sky.image&&performance.now()<end;)await new Promise(r=>setTimeout(r,60))
+ if(walking||!overhead)return
+ const target=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4})
+ // Lights and fog differ between the two views and are part of the shaders too.
+ if(!lite)renderer.setRenderTarget(target)
+ const done=Promise.all(views.map(view=>{
+  walking=blades.visible=view==='walk';applyWeather()
+  return renderer.compileAsync(scene,walking?eyes:camera)
+ }))
+ walking=blades.visible=false;applyWeather()
+ renderer.setRenderTarget(null)
+ await Promise.race([done,new Promise(r=>setTimeout(r,8000))])
+ target.dispose()
+}
 applyWeather()
 if(walking){resetMotion();dirty=true}else draw()

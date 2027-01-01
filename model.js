@@ -63,9 +63,14 @@ for(let i=0;i<12;i++){
  approachBeds.push({x:x+a*c+start*s,z:z-a*s+start*c,h,half,run,fall,c,s})
  pads.push([x+a*c+(start+run/2)*s,z-a*s+(start+run/2)*c,h,half,run/2+.34,angle])
 }
-function padDistance(x,z,[a,b,y,w,d,angle=0]){
- const c=Math.cos(angle),s=Math.sin(angle)
- return Math.max(Math.abs((x-a)*c-(z-b)*s)-w,Math.abs((z-b)*c+(x-a)*s)-d)
+// The start-up calls this millions of times, so it avoids destructuring and trigonometry.
+const turns=new Map()
+function padDistance(x,z,p){
+ const angle=p[5]||0,dx=x-p[0],dz=z-p[1]
+ if(!angle)return Math.max(Math.abs(dx)-p[3],Math.abs(dz)-p[4])
+ let t=turns.get(angle)
+ if(!t)turns.set(angle,t=[Math.cos(angle),Math.sin(angle)])
+ return Math.max(Math.abs(dx*t[0]-dz*t[1])-p[3],Math.abs(dz*t[0]+dx*t[1])-p[4])
 }
 function baseGround(x,z){
  let h=dem(x,z),total=0,weight=0
@@ -403,14 +408,22 @@ building(11,.104,5.95,1.48,0x586a61,0xcabdb3)
 // Bring side roads onto the surface of the road they join, then ease back to
 // their own grade, so junctions have no kerb or drop across the lane.
 function nearestOn(index,p){
- const {samples}=streets[index];let best=Infinity,level=0
- for(let j=1;j<samples.length;j++){
+ const street=streets[index],{samples}=street;let best=Infinity,level=0
+ // Boxes round runs of ten points rule out the far parts of a road.
+ const runs=street.runs??=Array.from({length:Math.ceil((samples.length-1)/10)},(_,k)=>{
+  const part=samples.slice(k*10,k*10+11),xs=part.map(p=>p.x),zs=part.map(p=>p.z)
+  return [Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]
+ })
+ for(let r=0;r<runs.length;r++){
+  const o=runs[r],ox=Math.max(o[0]-p.x,0,p.x-o[1]),oz=Math.max(o[2]-p.z,0,p.z-o[3])
+  if(ox*ox+oz*oz<best)for(let j=r*10+1,end=Math.min(samples.length,j+10);j<end;j++){
   const a=samples[j-1],b=samples[j],vx=b.x-a.x,vz=b.z-a.z
-  const t=T.MathUtils.clamp(((p.x-a.x)*vx+(p.z-a.z)*vz)/(vx*vx+vz*vz),0,1)
-  const d=Math.hypot(a.x+t*vx-p.x,a.z+t*vz-p.z)
+  const t=Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.z-a.z)*vz)/(vx*vx+vz*vz)))
+  const dx=a.x+t*vx-p.x,dz=a.z+t*vz-p.z,d=dx*dx+dz*dz
   if(d<best){best=d;level=mix(a.level,b.level,t)}
+  }
  }
- return [best,level]
+ return [Math.sqrt(best),level]
 }
 // Round off changes of grade, holding the ends and the junction stretches.
 function easeGrade(samples,times=40){
@@ -584,15 +597,16 @@ function courtLevel(x,z){
 }
 // Signed distance from the outline, negative inside.
 function yardGap(y,x,z){
- const [a,b,c,d]=y.box,out=Math.max(a-x,x-b,c-z,z-d)
+ const o=y.box,out=Math.max(o[0]-x,x-o[1],o[2]-z,z-o[3])
  if(out>1.6)return out
  let best=Infinity,inside=false
  for(let i=0,j=y.points.length-1;i<y.points.length;j=i++){
-  const [px,pz]=y.points[i],[qx,qz]=y.points[j],vx=qx-px,vz=qz-pz
-  const t=T.MathUtils.clamp(((x-px)*vx+(z-pz)*vz)/(vx*vx+vz*vz),0,1)
-  best=Math.min(best,Math.hypot(px+t*vx-x,pz+t*vz-z))
+  const p=y.points[i],q=y.points[j],px=p[0],pz=p[1],qz=q[1],vx=q[0]-px,vz=qz-pz
+  const t=Math.max(0,Math.min(1,((x-px)*vx+(z-pz)*vz)/(vx*vx+vz*vz))),dx=px+t*vx-x,dz=pz+t*vz-z
+  best=Math.min(best,dx*dx+dz*dz)
   if(pz>z!==qz>z&&x<px+(z-pz)*vx/vz)inside=!inside
  }
+ best=Math.sqrt(best)
  return inside?-best:best
 }
 function yardLevel(y,x,z){
