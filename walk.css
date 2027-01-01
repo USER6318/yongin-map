@@ -1,0 +1,132 @@
+#enter,#toolbar,#radar,#pad,#hint{position:absolute;z-index:5}
+#enter,#exit{background:#007965;color:white;font-weight:bold;border:0;box-shadow:0 3px 12px #1234}
+#enter{right:20px;top:25px;padding:14px 20px}
+#walkUI,.walking main>:is(nav,#zoom,footer,.pin,.landmark,#enter),.walking aside,.walking header{display:none}
+.walking #walkUI{display:block}
+.walking main,.walking section{height:100dvh;width:100%}
+#toolbar{top:18px;left:18px;display:flex;gap:8px}
+#spawn{font:inherit;border:0;border-radius:12px;padding:10px;background:white;color:#183b36}
+#radar{right:18px;top:18px;background:#fffefbee;padding:6px;border-radius:20px;text-align:center;box-shadow:0 4px 18px #1233}
+#radar canvas{width:158px;border-radius:15px;cursor:default}
+#near{display:block;padding:5px;font-size:12px}
+#pad{bottom:26px;left:24px;display:grid;grid-template-columns:repeat(3,48px);gap:5px}
+#pad button,#hint{background:#123734dd;border:1px solid #ffffff60;color:white;touch-action:none;user-select:none}
+#pad button{height:48px}
+#pad button:active{background:#009c83}
+#pad button:first-child{grid-column:2}
+#pad button:nth-child(2){grid-column:1}
+#hint{bottom:25px;right:22px;font-size:13px;padding:12px;border-radius:14px}
+@media(max-width:760px){#enter{right:7px;top:9px;padding:11px 9px;font-size:12px}#hint{display:none}#radar{top:auto;bottom:24px;right:12px}#radar canvas{width:108px}#pad{left:12px}}
+@media(max-width:355px){#enter{top:59px}}
+#drive{position:absolute;z-index:4;right:20px;top:80px;background:#17253d;color:#91f7ed;border:1px solid #406179;font-weight:bold;box-shadow:0 4px 16px #112d4050}
+.walking #drive,#speed{display:none}
+#toolbar button,#toolbar select{font-size:14px}
+#night,#vehicle{background:#18273ce6;color:white;border:1px solid #ffffff47}
+.driving #speed{display:block;position:absolute;bottom:85px;right:28px;font:bold italic 38px Arial;color:white;text-shadow:0 3px 12px #102042;pointer-events:none}
+#speed small{color:white}
+@media(max-width:760px){#drive{top:57px;right:8px;padding:9px;font-size:12px}#toolbar{left:6px;top:8px;gap:4px}#toolbar>*{padding:8px;font-size:12px!important}#spawn{max-width:128px}.driving #speed{bottom:160px;right:16px;font-size:25px}}
+@media(max-width:355px){#drive{top:105px}}
+#weather{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:#153643e8;color:white;font-size:12px;padding:9px 13px;border-radius:16px;text-decoration:none;white-space:nowrap;z-index:4}
+.walking #weather{top:72px;left:18px;bottom:auto;transform:none}
+@media(max-width:1100px){body:not(.walking) #weather{bottom:62px;left:15px;transform:none}}
+@media(max-width:760px){#weather,.walking #weather{font-size:11px;left:8px;top:60px;bottom:auto!important;padding:6px 9px}}
+@media(max-width:355px){body:not(.walking) #weather{top:110px}}
+@media(min-width:761px){body:not(.walking) #weather{bottom:65px;left:20px;transform:none}}
+@media(min-width:761px) and (max-width:900px){#enter{top:82px}#drive{top:139px}}
+@media(max-width:760px){#toolbar{max-width:96%}}
+@media(min-width:761px){.walking #weather{top:76px}}
+@media(max-width:760px){body:not(.walking) #weather{left:8px;transform:none}}
+@media(max-width:355px){body:not(.walking) #weather{top:158px}}
+@media(min-width:761px){#weather{max-width:90%}}
+#fall{position:absolute;inset:0;pointer-events:none;z-index:2}
+#fall[hidden]{display:none}
+.walking:not(.driving) #vehicle{display:none}
+.walking #hint,.walking #radar,.walking #toolbar button,.walking #toolbar select{backdrop-filter:blur(8px)}
+.walking #radar{opacity:.88}
+@media(pointer:fine){.walking #pad{display:none}}
+#reference{position:absolute;top:121px;left:18px;z-index:5;background:#142534ed;color:#e4eeee;padding:10px;border-radius:12px;font-size:12px}
+#reference img{display:block;width:210px;border-radius:6px}
+#reference a{display:block;color:white;padding:9px 0 4px;font-weight:bold}
+#compare{background:#fff;color:#164237}
+.driving #compare,.driving #reference{display:none}
+@media(max-width:760px){#reference{top:99px;left:8px}#reference img{width:172px}}
+#touchControls{display:none}
+.walking{overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.walking main>canvas{touch-action:none}
+.walking:not(.driving) #pad{display:none}
+#stick,#jump,#sprint,#aim,#touchTip{position:absolute;z-index:7;touch-action:none;-webkit-touch-callout:none}
+#stick,#jump,#sprint{background:#10263180;border:2px solid #ffffffad;color:white;box-shadow:0 2px 8px #0003;display:grid;place-items:center}
+#stick{bottom:max(26px,env(safe-area-inset-bottom));left:max(20px,env(safe-area-inset-left));width:clamp(110px,31vw,146px);aspect-ratio:1;border-radius:50%}
+#stick i{width:40%;aspect-ratio:1;border-radius:50%;background:#ffffffce;box-shadow:0 2px 9px #0006;pointer-events:none}
+#jump,#sprint{right:max(22px,env(safe-area-inset-right));border-radius:50%;width:65px;height:65px;font-size:30px;padding:0;font-weight:bold}
+#jump{bottom:44px}
+#sprint{bottom:123px;font-size:14px}
+#sprint[aria-pressed=true]{background:#007960ed;border-color:#8bfed3}
+#aim{top:50%;left:50%;width:14px;height:14px;transform:translate(-50%,-50%);pointer-events:none;background:linear-gradient(white,white) center/100% 2px no-repeat,linear-gradient(white,white) center/2px 100% no-repeat;filter:drop-shadow(0 1px 2px black)}
+#touchTip{top:60%;left:50%;transform:translateX(-50%);font-size:12px;color:white;background:#102631bd;border-radius:12px;padding:8px;pointer-events:none;white-space:nowrap;animation:fadeTip 5s forwards}
+@keyframes fadeTip{0%,70%{opacity:1}100%{opacity:0}}
+@media(pointer:coarse),(max-width:900px){
+ .walking:not(.driving) #touchControls{display:block}
+ .walking:not(.driving) #radar{top:58px;right:8px;bottom:auto;padding:4px;border-radius:12px;pointer-events:none}
+ .walking #radar canvas{width:80px;border-radius:9px}
+ .walking #near{font-size:10px;padding:2px}
+ .walking #hint{display:none}
+ .walking #toolbar{top:8px;left:8px}
+ .walking #weather{top:58px;left:8px;font-size:10px}
+}
+.touch.walking:not(.driving) #touchControls{display:block}
+@media(max-height:460px){
+ .walking:not(.driving) #radar{top:6px}
+ .walking #radar canvas{width:64px}
+ #jump,#sprint{width:55px;height:55px}
+ #jump{bottom:22px}#sprint{bottom:88px}
+ #stick{width:110px;bottom:16px}
+}
+#axis{font-size:12px;background:#183948dc;color:white;border:0}
+@media(pointer:coarse),(max-width:520px){#axis{display:none}}
+.driving #axis{display:none}
+
+#tour{background:#00685c;color:white}
+.driving #tour,#tour[hidden]{display:none}
+@media(max-width:680px){
+ #toolbar{flex-wrap:wrap;max-width:calc(100% - 12px)}
+ #tour{order:5}
+ nav{flex-wrap:wrap;max-width:62%}
+}
+
+#planTools{display:none}
+body:not(.walking) .plan #planTools{display:flex;align-items:center;gap:14px;position:absolute;z-index:3;bottom:18px;left:18px;background:#fffffff2;padding:8px 12px;border-radius:12px;box-shadow:0 3px 12px #142f3826;font-size:13px}
+#planTools span{text-align:center;border:solid #264746;border-width:0 2px 3px;padding-bottom:2px;white-space:nowrap}
+#planTools button{font-size:12px;padding:6px 9px}
+.plan footer{display:none}
+.plan .pin{padding:5px 8px;font-size:12px;z-index:2}
+.plan .landmark{z-index:2}
+body:not(.walking) main.plan #weather{bottom:86px}
+@media(max-width:760px){body:not(.walking) .plan #planTools{bottom:6px;left:6px;gap:8px;padding:5px 8px}}
+
+#doorway{position:absolute;z-index:7;left:50%;bottom:96px;transform:translateX(-50%);background:#007965;color:white;font-weight:bold;border:0;padding:14px 22px;box-shadow:0 3px 14px #0005;white-space:nowrap}
+#doorway[hidden],body:not(.indoors) #insideNote,.indoors #weather,.indoors #fall,.indoors #compare,.indoors #reference,.indoors #vehicle,.driving #doorway{display:none!important}
+.indoors #insideNote{display:block;position:absolute;z-index:5;left:18px;top:76px;background:#123734dd;color:white;font-size:12px;padding:9px 13px;border-radius:12px;max-width:calc(100% - 230px)}
+@media(pointer:coarse),(max-width:900px){.indoors #insideNote{left:8px;top:58px;max-width:calc(100% - 146px);font-size:10px;padding:6px 9px}#doorway{bottom:272px}}
+/* Aerial photo: tiles sit under the invisible canvas, which still takes input. */
+#aerial,#bayMarks,#aerialCredit{display:none}
+body:not(.walking) .photo #aerial{display:block;position:absolute;inset:0;overflow:hidden;background:#3c4a3a;pointer-events:none}
+#aerial img{position:absolute;left:0;top:0;max-width:none;user-select:none}
+#aerial img:not([data-ready="1"]){visibility:hidden}
+body:not(.walking) .photo>canvas{opacity:0}
+body:not(.walking) .photo #bayMarks{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#bayMarks polygon{fill:#59636a;stroke:white;stroke-width:1;vector-effect:non-scaling-stroke}
+#bayMarks .free{fill:#22b07de6}
+#bayMarks .access{fill:#2f74c4e6}
+#bayMarks text{text-anchor:middle;dominant-baseline:central;fill:white;stroke:#1b4f8f;stroke-width:.4}
+#bayMarks .picked{fill:#ffc029;stroke-width:2}
+body:not(.walking) :is(.photo,.noAerial.plan) #aerialCredit{display:block;position:absolute;right:0;bottom:0;z-index:2;max-width:70%;background:#ffffffd9;color:#38494c;font-size:10px;letter-spacing:0;padding:2px 6px;text-decoration:none}
+@media(max-width:760px){body:not(.walking) :is(.photo,.noAerial.plan) #aerialCredit{max-width:none;top:auto;font-size:9px}body:not(.walking) .photo :is(#planTools,#zoom){bottom:22px}body:not(.walking) .photo #weather{display:none}}
+#lift{position:absolute;z-index:7;left:18px;top:122px;display:none;gap:6px;flex-wrap:wrap;max-width:calc(100% - 230px)}
+.indoors #lift{display:flex}#lift button{background:#fffffff0;color:#123734;border:0;border-radius:10px;padding:9px 13px;font-weight:bold;box-shadow:0 2px 8px #0003}#lift button[aria-pressed=true]{background:#007965;color:white}
+@media(pointer:coarse),(max-width:900px){#lift{left:8px;top:122px;max-width:calc(100% - 146px)}#lift button{padding:10px 11px;font-size:13px}}
+
+#bayNote{position:absolute;z-index:3;top:84px;left:22px;padding:8px 12px;border-radius:10px;background:#fff2d7;color:#6d4205;font-size:13px;font-weight:bold;pointer-events:none}#bayNote[hidden]{display:none}.walking #bayNote{top:116px;left:18px}
+@media(max-width:760px){#bayNote{top:92px;left:8px;font-size:11px;padding:6px 9px}body:not(.walking) #bayNote:not([hidden])~#weather{display:none}.walking #bayNote{top:92px;left:8px}}
+
+#reference img{display:none}
