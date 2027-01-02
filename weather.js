@@ -32,7 +32,9 @@ function applyWeather(){
  const fog=c===45||c===48
  const dark=!preview&&(report?report.is_day===0:altitude<0)
  lighting(dark)
- head.visible=walking&&(dark||wetRoad)
+ // Lamp and fog stay in the map view too, without effect: shaders depend on
+ // their presence, and both views can then share one set.
+ head.visible=dark||wetRoad;head.intensity=1.6
  for(const o of asphalt)o.material=wetRoad&&walking?wet:o.userData.dry
  if(!dark){
   sun.position.set(-55*Math.cos(decl)*Math.sin(angleH),Math.max(7,55*altitude),55*(Math.sin(lat)*Math.cos(decl)*Math.cos(angleH)-Math.cos(lat)*Math.sin(decl)))
@@ -45,12 +47,13 @@ function applyWeather(){
   sun.position.set(-30,55,20)
   if(fog)scene.fog.density=.2
  }
- if(!walking){scene.fog=null;scene.background=dark?new T.Color(0x112334):null}
+ if(!walking){scene.fog=new T.FogExp2(0,0);scene.background=dark?new T.Color(0x112334):null}
  renderer.shadowMap.needsUpdate=true
  precipitation(snow?'snow':wetRoad?'rain':null)
  const condition=snow?'눈':wetRoad?'비':fog?'안개':cloud>.75?'흐림':cloud>.3?'구름 많음':'맑음'
  $('#weather').textContent=(report?condition+' '+Math.round(report.temperature_2m)+'°C · '+report.time.slice(11,16)+' ':'')+statusText+' · Open-Meteo'
  if(window.refreshDetails)refreshDetails()
+ if(!walking)head.intensity=0
  dirty=true
 }
 async function refreshWeather(){

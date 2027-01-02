@@ -32,7 +32,7 @@ const solidGrid=new Map(),topGrid=new Map(),floorGrid=new Map(),cellKey=(x,z)=>M
 {
  const soft=new Set([land,hills,...asphalt,blades,daylight,hedge,...leafMats,...carLayers.out,walker,car])
  for(const {pad,line,car:old} of slots)for(const o of [pad,line,...old])soft.add(o)
- const v=[new T.Vector3(),new T.Vector3(),new T.Vector3()],e=new T.Vector3(),f=new T.Vector3(),m=new T.Matrix4()
+ const m=new T.Matrix4()
  const store=(grid,t,reach)=>{
   const xs=[t[0],t[3],t[6]],zs=[t[2],t[5],t[8]],flat=[t[0],t[2],t[3],t[5],t[6],t[8]]
   const x0=Math.max(-36,Math.min(...xs)-reach),x1=Math.min(36,Math.max(...xs)+reach),z0=Math.max(-36,Math.min(...zs)-reach),z1=Math.min(36,Math.max(...zs)+reach)
@@ -43,13 +43,17 @@ const solidGrid=new Map(),topGrid=new Map(),floorGrid=new Map(),cellKey=(x,z)=>M
   }
  }
  const faces=(geo,matrix,use)=>{
-  const p=geo.attributes.position,ix=geo.index,n=ix?ix.count:p.count,turned=matrix.determinant()<0?-1:1
+  const p=geo.attributes.position,ix=geo.index,n=ix?ix.count:p.count,turned=matrix.determinant()<0?-1:1,M=matrix.elements
   for(let i=0;i+2<n;i+=3){
-   for(let k=0;k<3;k++)v[k].fromBufferAttribute(p,ix?ix.getX(i+k):i+k).applyMatrix4(matrix)
-   e.subVectors(v[1],v[0]);f.subVectors(v[2],v[0]);e.cross(f);const l=e.length()
+   const t=[0,0,0,0,0,0,0,0,0]
+   for(let k=0;k<3;k++){
+    const q=ix?ix.getX(i+k):i+k,x=p.getX(q),y=p.getY(q),z=p.getZ(q)
+    for(let c=0;c<3;c++)t[k*3+c]=M[c]*x+M[c+4]*y+M[c+8]*z+M[c+12]
+   }
+   const ax=t[3]-t[0],ay=t[4]-t[1],az=t[5]-t[2],bx=t[6]-t[0],by=t[7]-t[1],bz=t[8]-t[2]
+   const ny=az*bx-ax*bz,l=Math.sqrt((ay*bz-az*by)**2+ny*ny+(ax*by-ay*bx)**2)
    if(l<1e-9)continue
-   const t=v.flatMap(q=>[q.x,q.y,q.z])
-   t.low=Math.min(t[1],t[4],t[7]);t.high=Math.max(t[1],t[4],t[7]);use(t,turned*e.y/l)
+   t.low=Math.min(t[1],t[4],t[7]);t.high=Math.max(t[1],t[4],t[7]);use(t,turned*ny/l)
   }
  }
  const add=(geo,matrix,arm,both,mesh)=>faces(geo,matrix,(t,up)=>{

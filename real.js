@@ -334,16 +334,18 @@ function aged(mat,amount=1){
  if(mat.userData.aged)return mat
  mat.userData.aged=true
  mat.onBeforeCompile=s=>{
+  // A uniform, so every amount shares one shader.
+  s.uniforms.agedBy={value:amount}
   worldVarying(s)
-  s.fragmentShader='varying vec3 vW;varying vec3 vWN;\n'+noiseGLSL+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.fragmentShader='varying vec3 vW;varying vec3 vWN;uniform float agedBy;\n'+noiseGLSL+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   {float up=smoothstep(.5,.9,abs(vWN.y));vec2 q=vW.xz;
    float flatStain=fbm(q*2.1)*.6+fbm(q*11.)*.4;
    float side=abs(vWN.x)>abs(vWN.z)?vW.z:vW.x;
    float streak=fbm(vec2(side*13.,vW.y*.9))*.65+fbm(vec2(side*3.,vW.y*4.))*.35;
    float g=mix(streak,flatStain,up)+(vn(vW.xz*260.+vW.y*190.)-.5)*.22;
-   diffuseColor.rgb*=1.+${amount.toFixed(2)}*mix(.42,.75,up)*(g-.52);}`)
+   diffuseColor.rgb*=1.+agedBy*mix(.42,.75,up)*(g-.52);}`)
  }
- mat.customProgramCacheKey=()=>'aged'+amount
+ mat.customProgramCacheKey=()=>'aged'
  mat.needsUpdate=true
  return mat
 }
@@ -368,7 +370,7 @@ for(let i=0;i<hedge.count;i++){
 for(const v of [...clippedShrubs,...hedges])plantShrub(...v)
 // No shrub on a lane or inside a building.
 function plantShrub(x,y,z,r){
- if(streets.some(s=>s.samples.some(p=>Math.hypot(p.x-x,p.z-z)<s.width/2+.03)))return
+ for(const p of roadGrid.get(cell(x,z))||[])if((p.x-x)**2+(p.z-z)**2<(streets[p.road].width/2+.03)**2)return
  if(foundations.some(f=>{const dx=x-f[0],dz=z-f[1],c=Math.cos(f[5]),s=Math.sin(f[5]);return Math.abs(dx*c-dz*s)<f[3]&&Math.abs(dx*s+dz*c)<f[4]}))return
  // Clipped pads of a pine may reach out over a footway, a bush may not stand on it.
  if(y<terrainSurface(x,z)+.2&&onPaving(x,z,0))return

@@ -72,9 +72,22 @@ function padDistance(x,z,p){
  if(!t)turns.set(angle,t=[Math.cos(angle),Math.sin(angle)])
  return Math.max(Math.abs(dx*t[0]-dz*t[1])-p[3],Math.abs(dz*t[0]+dx*t[1])-p[4])
 }
+// Of a list of pads, those that can come within reach of a point, kept per square
+// of 1. Distances change no faster than the point moves, so none is missed.
+function nearby(list,reach,gap=padDistance){
+ const squares=new Map();let size=-1
+ return (x,z)=>{
+  if(size!==list.length){squares.clear();size=list.length}
+  const a=Math.floor(x),b=Math.floor(z),key=a*4096+b
+  let near=squares.get(key)
+  if(!near)squares.set(key,near=list.filter(p=>gap(a+.5,b+.5,p)<reach+.71))
+  return near
+ }
+}
+const padsNear=nearby(pads,1.8)
 function baseGround(x,z){
  let h=dem(x,z),total=0,weight=0
- for(const pad of pads){
+ for(const pad of padsNear(x,z)){
   const r=padDistance(x,z,pad)
 
   if(r>=1.8)continue
@@ -596,9 +609,10 @@ function courtLevel(x,z){
  return px>380?mix(lot,top-.08,t):mix(top-.08,top,(380-px)/14)
 }
 // Signed distance from the outline, negative inside.
-function yardGap(y,x,z){
+// Beyond `limit` it may return a smaller distance, that to the surrounding box.
+function yardGap(y,x,z,limit=1.6){
  const o=y.box,out=Math.max(o[0]-x,x-o[1],o[2]-z,z-o[3])
- if(out>1.6)return out
+ if(out>limit)return out
  let best=Infinity,inside=false
  for(let i=0,j=y.points.length-1;i<y.points.length;j=i++){
   const p=y.points[i],q=y.points[j],px=p[0],pz=p[1],qz=q[1],vx=q[0]-px,vz=qz-pz
@@ -617,16 +631,17 @@ function yardLevel(y,x,z){
  const blend=typeof y.blend==='function'?y.blend(x,z):y.blend
  return mix(level+.083,y.level(x,z),T.MathUtils.smoothstep(gap,0,blend))
 }
-function yardAt(x,z){return yards.find(y=>yardGap(y,x,z)<0)}
+function yardAt(x,z){return yards.find(y=>yardGap(y,x,z,0)<0)}
 // Distance to anything vehicles use: lanes and paved yards.
 function laneGap(x,z,skip=-1){
  let gap=roadGap(x,z,skip)
- for(const y of yards)gap=Math.min(gap,yardGap(y,x,z))
+ for(const y of yards)gap=Math.min(gap,yardGap(y,x,z,Math.min(1.6,gap)))
  return gap
 }
+const yardsNear=nearby(yards,.95,(x,z,y)=>yardGap(y,x,z))
 function yardBed(x,z,h){
- for(const y of yards){
-  const gap=yardGap(y,x,z)
+ for(const y of yardsNear(x,z)){
+  const gap=yardGap(y,x,z,.95)
   if(gap<.95)h=mix(yardLevel(y,x,z)-.07,h,T.MathUtils.smoothstep(gap,y.verge?.12:.27,y.verge||.95))
  }
  return h
@@ -706,6 +721,7 @@ const extras=[
  {at:[614.5,255.5],u:5.1,v:.74,angle:0,h:.85,y:pads[1][2],wall:0xd3d6d4,roof:0xd5dad9},
  {at:[620.7,254],u:1.53,v:.9,angle:0,h:1.75,y:pads[1][2],wall:0xcfd3d1,roof:0x5d8a64}
 ].map(e=>({...e,p:project(e.at)}))
+const foundationsNear=nearby(foundations,1.1)
 for(const {p,u,v,angle,y} of extras)foundations.push([...p,y,u/2,v/2,angle,1.6])
 // The rounded front and paved court of the arts building.
 for(const [a,c,w,d] of [[-2.5,-1.7,.42,.8],[-2.7,0,2.1,.95]]){
@@ -851,7 +867,7 @@ function ground(x,z){
  const h=shutterBed(x,z,exitBank(x,z,gentleHill(x,z,gardenBed(x,z,groundLevel(x,z)))))
  // A terrain cell is .24 wide, so keep the soil down for a cell past the lane.
  let top=h
- if(foundations.some(f=>padDistance(x,z,f)<.01)&&laneGap(x,z)>.3)return h
+ if(foundationsNear(x,z).some(f=>padDistance(x,z,f)<.01)&&laneGap(x,z)>.3)return h
  // Beside the garden the soil keeps level with the nearest kerb, so that the
  // paths meet the road without a drop.
  if(x>-16.2&&x<-10.8&&z>1.6&&z<7.1){
@@ -906,7 +922,7 @@ function groundLevel(x,z){
   }
  }
  let border=1.1,level=slope
- for(const pad of foundations){
+ for(const pad of foundationsNear(x,z)){
   // The last value steepens the verge where neighbours stand on other levels.
   const r=padDistance(x,z,pad)*(pad[6]||1)
   if(r<border){border=r;level=pad[2]}
@@ -982,7 +998,7 @@ function paveSide(index,side,spec){
   }
   for(const yard of yards){
    if(yard.strip)continue
-   const g=yardGap(yard,x,z)
+   const g=yardGap(yard,x,z,.3)
    // Beside Inseong Hall the footway runs along the top of the wall.
    if(yard.id===30&&index===lotWall.road&&x*17+720<lotWall.span[1]&&own-yardLevel(yard,x,z)>.03)continue
    // A yard below a retaining wall does not pull the footway down.

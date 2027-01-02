@@ -26,13 +26,41 @@ const walls=targets.filter(o=>o.geometry===cube&&!o.userData.walkable&&o.scale.y
  .map(o=>o.userData.run?{visible:true,position:o.position,rotation:{y:o.rotation.y},scale:{x:o.scale.x,z:o.userData.run},userData:o.userData}:o)
 const surfaces=scene.children.filter(o=>o.isMesh&&!o.userData.decorative&&!o.userData.curb&&!o.isInstancedMesh&&o.geometry!==cube&&o!==land)
 surfaces.push(...targets.filter(o=>o.userData.walkable||[13,41,12].includes(o.userData.id)||o.geometry===cube&&[15,16,sportsLotId,14].includes(o.userData.id)))
-const down=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+// Highest face below y 18 at x,z over a growing list of fixed meshes, or -Infinity.
+// Their triangles are sorted into squares of .25; casting a ray at every mesh
+// for each height took most of the start-up.
+function topFinder(list){
+ const squares=new Map(),q=[0,0,0].map(()=>new T.Vector3());let done=0
+ return (x,z)=>{
+  for(;done<list.length;done++){
+   const {geometry,matrixWorld,material}=list[done],v=geometry.attributes.position,ix=geometry.index,n=ix?ix.count:v.count
+   for(let j=0;j+2<n;j+=3){
+    for(let k=0;k<3;k++)q[k].fromBufferAttribute(v,ix?ix.getX(j+k):j+k).applyMatrix4(matrixWorld)
+    const [a,b,c]=q,ax=b.x-a.x,az=b.z-a.z,bx=c.x-a.x,bz=c.z-a.z,area=ax*bz-bx*az
+    // Seen from above, a front face has a negative area.
+    if(!area||material.side!==T.DoubleSide&&area<0===(material.side===T.BackSide))continue
+    const t=[a.x,a.y,a.z,ax/area,az/area,bx/area,bz/area,b.y-a.y,c.y-a.y]
+    const a0=Math.floor(Math.min(a.x,b.x,c.x)*4),a1=Math.floor(Math.max(a.x,b.x,c.x)*4),b0=Math.floor(Math.min(a.z,b.z,c.z)*4),b1=Math.floor(Math.max(a.z,b.z,c.z)*4)
+    for(let u=a0;u<=a1;u++)for(let w=b0;w<=b1;w++){
+     const key=u*8192+w,cellList=squares.get(key)
+     if(cellList)cellList.push(t);else squares.set(key,[t])
+    }
+   }
+  }
+  let top=-Infinity
+  for(const t of squares.get(Math.floor(x*4)*8192+Math.floor(z*4))||[]){
+   const px=x-t[0],pz=z-t[2],u=px*t[6]-t[5]*pz,w=t[3]*pz-px*t[4]
+   if(u>=0&&w>=0&&u+w<=1){const y=t[1]+u*t[7]+w*t[8];if(y>top&&y<18)top=y}
+  }
+  return top
+ }
+}
+const down=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0)),surfaceTop=topFinder(surfaces)
 function floorAt(x,z){
  if(indoors)return insideLevel(x,z)
- down.ray.origin.set(x,18,z)
- const walkY=down.intersectObjects(surfaces,false)[0]?.point.y
- if(walkY!==undefined&&window.onEntryStair&&onEntryStair(x,z))return walkY
- return Math.max(ground(x,z),walkY??-20)
+ const walkY=surfaceTop(x,z)
+ if(walkY>-Infinity&&window.onEntryStair&&onEntryStair(x,z))return walkY
+ return Math.max(ground(x,z),walkY,-20)
 }
 function clearAt(x,z){
  if(indoors)return insideClear(x,z)

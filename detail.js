@@ -9,6 +9,11 @@ for(const [name,url] of Object.entries(textureURLs)){
  textures[name]=tex
 }
 textures.sky.mapping=T.EquirectangularReflectionMapping
+// Reflections need far less detail than the sky itself, so they use a small copy.
+// Made from the full picture they took 800 MB of graphics memory.
+textures.skyLight.mapping=T.EquirectangularReflectionMapping
+// The sky fills the view at about its own size: no smaller copies are needed.
+textures.sky.generateMipmaps=false;textures.sky.minFilter=T.LinearFilter
 function surface(name,tone,strength){
  const mat=new T.MeshStandardMaterial({map:textures[name+'_Diffuse'],normalMap:textures[name+'_nor_gl'],roughnessMap:textures[name+'_Rough'],color:tone,normalScale:new T.Vector2(strength,strength),side:T.DoubleSide})
  return mat
@@ -220,7 +225,7 @@ function refreshDetails(){
   head.intensity=driving?1.6:.06
   if(walking)scene.background=new T.Color(0x273855)
  }
- scene.environment=night?null:textures.sky
+ scene.environment=night?null:textures.skyLight
  daylight.visible=walking&&!night&&!wetRoad&&(report?.cloud_cover??0)<70&&!(report?.snowfall>0)
  for(const o of windows3d)o.material=night?litGlass:windowMat
  if(!walking){

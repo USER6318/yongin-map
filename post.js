@@ -115,23 +115,114 @@ present=view=>{
  b.strength.value=indoors?.75:night?.5:.85;b.edge.value=walking?.42:0;b.reach.value=walking?50:1e4
  drawQuad(shadeMat,shadeTarget);drawQuad(gradeMat,null)
 }
-// Builds the shaders of the walking view while the map is still on screen. The
-// driver works on them in the background, so the first 3D frame comes at once.
-async function warmUp(patience,views=['walk','map']){
- // The reflections are part of every shader, so the sky has to be there first.
- for(const end=performance.now()+patience;!textures.sky.image&&performance.now()<end;)await new Promise(r=>setTimeout(r,60))
- if(walking||!overhead)return
- const target=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4})
- // Lights and fog differ between the two views and are part of the shaders too.
- if(!lite)renderer.setRenderTarget(target)
- const done=Promise.all(views.map(view=>{
-  walking=blades.visible=view==='walk';applyWeather()
-  return renderer.compileAsync(scene,walking?eyes:camera)
- }))
- walking=blades.visible=false;applyWeather()
+// Gets the 3D view ready while the map is still on screen: the shaders (the driver
+// builds them in the background), then the textures, and then one object of every
+// kind is drawn out of sight, since the first use of a shader is slow as well.
+// What only a walker sees comes last, so the 3D map need not wait for it.
+const warmEye=new T.PerspectiveCamera()
+const warmTarget=lite?null:new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType)})
+const warmShade=new T.WebGLRenderTarget(4,4,{depthBuffer:false})
+const walkOnly=o=>{for(let p=o;p;p=p.parent)if(p===blades||p===daylight||streetLights.includes(p))return true;return false}
+function warmList(){
+ const list=[]
+ scene.traverse(o=>{
+  if(!(o.isMesh||o.isSprite)||!o.layers.test(warmEye.layers)||o.isInstancedMesh&&!o.count&&o!==blades)return
+  if(!walkOnly(o))for(let p=o;p;p=p.parent)if(!p.visible)return
+  list.push(o)
+ })
+ return list
+}
+function requestShaders(list){
+ renderer.setRenderTarget(warmTarget)
+ const mats=renderer.compile({traverse:f=>list.forEach(f),traverseVisible(){}},warmEye,scene)
  renderer.setRenderTarget(null)
- await Promise.race([done,new Promise(r=>setTimeout(r,8000))])
- target.dispose()
+ if(!lite)for(const m of [shadeMat,gradeMat]){
+  quad.material=m;renderer.setRenderTarget(m===shadeMat?warmTarget:null)
+  for(const q of renderer.compile(quad,flat))mats.add(q)
+ }
+ renderer.setRenderTarget(null)
+ return [...mats]
+}
+const mapOnly=()=>!walking&&overhead
+// Asked for now, they build while the remaining scripts run.
+const shadersAsked=(async()=>{
+ for(const end=performance.now()+8000;!night&&!textures.skyLight.image&&performance.now()<end;)await new Promise(r=>setTimeout(r,20))
+ if(mapOnly()&&aerial)requestShaders(warmList())
+})()
+async function warmUp(progress,wanted=()=>''){
+ const rest=(ms=0)=>new Promise(r=>setTimeout(r,ms)),program=m=>renderer.properties.get(m).currentProgram
+ await shadersAsked
+ if(!mapOnly())return
+ const list=warmList(),mats=requestShaders(list),since=performance.now()
+ for(let left=mats;left.length&&performance.now()-since<60000;){
+  left=left.filter(m=>program(m)&&!program(m).isReady())
+  progress(.6*(1-left.length/mats.length))
+  if(left.length)await rest(30)
+  if(!mapOnly())return
+ }
+ for(const t of Object.values(textures))if(t.image&&t!==textures.sky){renderer.initTexture(t);await rest();if(!mapOnly())return}
+ // The graphics card works behind the page; do not let steps pile up there.
+ const gl=renderer.getContext(),settle=async()=>{
+  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
+  for(const end=performance.now()+20000;gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED&&performance.now()<end&&mapOnly();)await rest(8)
+  gl.deleteSync(fence)
+ }
+ const draw=(shown,shadow)=>{
+  const kept=shown.map(o=>[o.visible,o.frustumCulled,o.children,o.count,o.boundingSphere]),all=scene.children,auto=scene.matrixWorldAutoUpdate
+  const lights=[];scene.traverseVisible(o=>{if(o.isLight)lights.push(o)})
+  // The scene itself is drawn, for its lights and fog, with only these in it.
+  scene.children=[...lights,...shown];scene.matrixWorldAutoUpdate=false
+  for(const o of shown){o.visible=true;o.frustumCulled=false;o.children=[];if(o.isInstancedMesh)o.count=1}
+  renderer.shadowMap.needsUpdate=shadow
+  try{renderer.setRenderTarget(warmTarget);renderer.render(scene,warmEye)}
+  finally{
+   renderer.setRenderTarget(null)
+   if(lite)renderer.clear()
+   shown.forEach((o,n)=>{
+    [o.visible,o.frustumCulled,o.children]=kept[n]
+    // Drawing one copy measured only that copy; the size of all is found again later.
+    if(o.isInstancedMesh)[,,,o.count,o.boundingSphere]=kept[n]
+   })
+   scene.children=all;scene.matrixWorldAutoUpdate=auto;renderer.shadowMap.needsUpdate=true
+  }
+ }
+ const size=o=>o.geometry.attributes.position.count
+ const kinds=objects=>{
+  const groups=new Map()
+  for(const o of objects){
+   const key=[].concat(o.material).map(m=>program(m)?.id)+(o.isInstancedMesh?'i':'')+(o.castShadow?'s':'')
+   if(!groups.has(key)||size(groups.get(key))>size(o))groups.set(key,o)
+  }
+  return [...groups.values()]
+ }
+ const run=async(steps,from,to,stop=()=>false)=>{
+  for(let k=0;k<steps.length;k++){
+   draw(steps[k],steps[k].shadow===true)
+   await settle()
+   progress(from+(to-from)*(k+1)/steps.length)
+   if(!mapOnly()||stop())return false
+  }
+  return true
+ }
+ const onMap=list.filter(o=>!walkOnly(o)),first=kinds(onMap),casters=first.filter(o=>o.castShadow);casters.shadow=true
+ const pressed=()=>!!wanted(),forMap=()=>/viewMode|photo/.test(wanted())
+ compiled=true
+ if(!lite){
+  for(const m of [shadeMat,gradeMat])m.uniforms.tDepth.value=warmTarget.depthTexture
+  gradeMat.uniforms.tColor.value=gradeMat.uniforms.tShade.value=textures.skyLight
+  drawQuad(shadeMat,warmShade);drawQuad(gradeMat,null);renderer.clear()
+ }
+ if(!await run([casters,...first.map(o=>[o])],.6,.85))return
+ const walk=list.filter(walkOnly)
+ if(!forMap()){
+  if(textures.sky.image&&!night)renderer.initTexture(textures.sky)
+  await run(kinds(walk).map(o=>[o]),.85,.9,forMap)
+  if(pressed()&&!forMap()||!mapOnly())return
+ }
+ // The 3D map shows every shape at once. Uploaded in small lots here, they do not
+ // freeze the page for seconds at its first picture; the total wait is the same.
+ const lots=Array.from({length:Math.ceil(onMap.length/60)},(_,k)=>onMap.slice(k*60,k*60+60))
+ await run(lots,.9,1,()=>pressed()&&!forMap())
 }
 applyWeather()
 if(walking){resetMotion();dirty=true}else draw()

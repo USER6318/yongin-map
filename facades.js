@@ -15,32 +15,8 @@ function block(parent,x,y,z,w,h,d,mat,geo=cube){
 }
 const clayStep=new T.MeshStandardMaterial({color:0x86695d,roughness:.9})
 const cyl=new T.CylinderGeometry(1,1,1,40)
-// Lane and car park triangles sorted into squares of .25, so that a height is
-// looked up in a few of them. Casting a ray at all of them took half the start-up.
-const laneCells=new Map(),laneKey=(a,b)=>a*4096+b
-let laneMeshes=0
-function laneHeight(x,z){
- for(;laneMeshes<asphalt.length;laneMeshes++){
-  const {geometry:{attributes:{position:v},index}}=asphalt[laneMeshes]
-  for(let j=0;j<index.count;j+=3){
-   const t=[];for(let k=0;k<3;k++){const q=index.getX(j+k);t.push(v.getX(q),v.getY(q),v.getZ(q))}
-   if(!((t[3]-t[0])*(t[8]-t[2])-(t[6]-t[0])*(t[5]-t[2])))continue
-   const square=(a,b,c,f)=>Math.floor(f(a,b,c)*4)+2048
-   const a1=square(t[0],t[3],t[6],Math.max),b0=square(t[2],t[5],t[8],Math.min),b1=square(t[2],t[5],t[8],Math.max)
-   for(let a=square(t[0],t[3],t[6],Math.min);a<=a1;a++)for(let b=b0;b<=b1;b++){
-    const key=laneKey(a,b),list=laneCells.get(key)
-    if(list)list.push(t);else laneCells.set(key,[t])
-   }
-  }
- }
- let top=-20
- for(const t of laneCells.get(laneKey(Math.floor(x*4)+2048,Math.floor(z*4)+2048))||[]){
-  const ax=t[3]-t[0],az=t[5]-t[2],bx=t[6]-t[0],bz=t[8]-t[2],px=x-t[0],pz=z-t[2],area=ax*bz-bx*az
-  const u=(px*bz-bx*pz)/area,w=(ax*pz-px*az)/area
-  if(u>=0&&w>=0&&u+w<=1)top=Math.max(top,t[1]+u*(t[4]-t[1])+w*(t[7]-t[1]))
- }
- return top
-}
+// Lane and car park surface at x,z (topFinder in walk.js).
+const laneTopAt=topFinder(asphalt),laneHeight=(x,z)=>Math.max(-20,laneTopAt(x,z))
 function streetHeightAtEntry(p){
  return Math.max(ground(p.x,p.z),laneHeight(p.x,p.z))
 }
